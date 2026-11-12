@@ -21,8 +21,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     claude-desktop.url = "github:k3d3/claude-desktop-linux-flake";
+    # ryoku pins its own runtime package set; do not add nixpkgs.follows here
+    ryoku.url = "github:Ryoku-dev/Ryoku-on-NixOS";
 };
-  outputs = { self, nixpkgs, home-manager, spicetify-nix, noctalia, niri, lanzaboote, claude-desktop, nix-hermes } @ inputs: {
+  outputs = { self, nixpkgs, home-manager, spicetify-nix, noctalia, niri, lanzaboote, claude-desktop, nix-hermes, ryoku } @ inputs: {
     nixosConfigurations.nixos-main = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; };
@@ -32,6 +34,7 @@
         inputs.lanzaboote.nixosModules.lanzaboote
         home-manager.nixosModules.home-manager
         nix-hermes.nixosModules.hermes-agent
+        ryoku.nixosModules.default
         {
           home-manager = {
             useGlobalPkgs = true;

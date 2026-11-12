@@ -55,6 +55,7 @@
     #pkgs.winboat
     # Development
     openjdk
+    bun
 
     # GUI Text Editors
      vscode     #absolute classic choice 

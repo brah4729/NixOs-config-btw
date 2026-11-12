@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 {
     programs.hyprland = {
         enable = true;
@@ -19,7 +19,8 @@
 xdg.portal.config = {
   common.default = [ "gtk" ];
   hyprland.default = [ "hyprland" "gtk" ];
-  niri.default = [ "gtk" ];
+  # mkDefault so the ryoku module's niri portal config wins while enabled
+  niri.default = lib.mkDefault [ "gtk" ];
 };
     services.flatpak.enable = true;
     services.gvfs.enable = true;

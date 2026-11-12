@@ -13,7 +13,6 @@
   home.packages = with pkgs; [
     nodejs
     pnpm
-    bun
     typescript
     #typescript-language-server #broken hash later will enable
   ];
