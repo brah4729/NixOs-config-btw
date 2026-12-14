@@ -13,7 +13,8 @@
     xdg.portal.enable = true;
     xdg.portal.extraPortals = [
         pkgs.xdg-desktop-portal-gtk
-        pkgs.xdg-desktop-portal-hyprland
+        # hyprland portal comes from programs.hyprland (ryoku pins its own
+        # build); listing it here too collides on the unit name
         pkgs.kdePackages.xdg-desktop-portal-kde
     ];
 xdg.portal.config = {

@@ -56,10 +56,13 @@
     # Development
     openjdk
     bun
+    maven
+    gradle
 
     # GUI Text Editors
      vscode     #absolute classic choice 
      zed-editor #faster but have a bit issues
+     jetbrains.idea
      #nvim      #for maniac users who want to use their terminal for everything #forgot its already in home-manager config my bad
     
     # sublime4   # Temporarily disabled - may have insecure deps
@@ -79,5 +82,7 @@
   ]++ [
     inputs.nix-hermes.packages.${pkgs.system}.hermes-agent
   ];
+
+  environment.sessionVariables.JAVA_HOME = "${pkgs.openjdk}/lib/openjdk";
 
 }

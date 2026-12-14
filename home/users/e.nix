@@ -18,8 +18,10 @@ in
 
   programs.spicetify = {
     enable = true;
-    colorScheme = "TokyoNight";
-    theme = spicePkgs.themes.text;
+    # No pinned theme: use the default theme and pick themes via the
+    # marketplace custom app in Spotify instead of spicePkgs.themes.text.
+    # (Marketplace installs are browse-only with spicetify-nix; pinning a
+    # marketplace theme declaratively would need its name/src here.)
     enabledCustomApps = with spicePkgs.apps; [ marketplace ];
     enabledExtensions = with spicePkgs.extensions; [
       adblockify

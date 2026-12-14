@@ -53,6 +53,7 @@ still behaves as documented below.
 | Boot | Lanzaboote secure boot; systemd-boot disabled; `configurationLimit = 3` |
 | Boot splash | Plymouth, `matrix` theme; 800x600 until `amdgpu` loads, then native |
 | Local LLM | Ollama CPU-only at `127.0.0.1:11434`; models pulled manually |
+| Ryoku desktop | `modules/ryoku.nix` + `ryoku` flake input; Ryoku sessions selectable in Ly |
 | UI theme | Tokyo Night, JetBrains Mono Nerd Font, blue/purple accents |
 
 The flake only exposes `nixosConfigurations.nixos-main`. If you rename the host, update the
@@ -82,6 +83,7 @@ flake attribute, `networking.hostName`, and any docs together.
 │   ├── obs.nix                 # wrapOBS with plugins
 │   ├── packages.nix            # system packages, Steam, nix-hermes package
 │   ├── plymouth.nix            # Plymouth boot splash: matrix theme, patched, simpledrm
+│   ├── ryoku.nix               # Ryoku desktop: pinned package set, sddm off, portal fix
 │   ├── ssh.nix                 # OpenSSH, Tailscale, nftables/firewall
 │   └── users.nix               # users and base groups (`devs` is in configuration.nix)
 ├── home/
@@ -123,6 +125,8 @@ Tracked but usually machine-specific: `hardware-configuration.nix`,
 - `nix-hermes` (0xrsydn/nix-hermes-agent) — top-level, not followed
 - `spicetify-nix` — not followed
 - `claude-desktop` (k3d3) — not followed
+- `ryoku` (Ryoku-dev/Ryoku-on-NixOS) — top-level, **not followed**: Ryoku pins its own
+  runtime package set; host nixpkgs updates must not move its fixed-output derivations
 
 Module order for `nixos-main`:
 
@@ -131,7 +135,8 @@ Module order for `nixos-main`:
 3. `inputs.lanzaboote.nixosModules.lanzaboote`
 4. `home-manager.nixosModules.home-manager`
 5. `nix-hermes.nixosModules.hermes-agent`
-6. Inline Home Manager block
+6. `inputs.ryoku.nixosModules.default`
+7. Inline Home Manager block
 
 Home Manager is configured with:
 
@@ -215,6 +220,11 @@ start the service (see section 11).
 - `nixpkgs.config.allowUnfree = true`.
 - `WLR_NO_HARDWARE_CURSORS=1` and `NIXOS_OZONE_WL=1` are set session-wide.
 - Docker is enabled but **does not start on boot** (`enableOnBoot = false`).
+- The Ryoku module (`modules/ryoku.nix`) `mkForce`s `programs.hyprland.package`,
+  `programs.niri.package`, and `hardware.graphics.package`/`package32` to its pinned builds —
+  every session (stock or Ryoku) runs Ryoku's compositor/mesa, which is the ABI requirement for
+  its Hyprland plugins. Ly stays the display manager; the Ryoku users' explicit bash shells
+  beat its `users.defaultUserShell` override.
 
 ### Power
 
@@ -321,6 +331,19 @@ Waybar is running in a Niri session.
 `ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland`; it is not an `exec-once`. Under Niri,
 Noctalia handles idle, lock, and DPMS. Do not run both lock stacks.
 
+### Ryoku sessions
+
+`modules/ryoku.nix` enables `programs.ryoku` (defaultCompositor `niri`, browser `firefox`,
+shell `fish`, default optional apps, `binaryCache.enable = true`). Ly additionally offers
+**Niri (Ryoku)**, **Hyprland (Ryoku)**, and **Mango (Ryoku)** sessions alongside the stock
+ones. The stock sessions keep working, but inside a Ryoku session Ryoku owns the shell, lock
+(qylock), and idle/DPMS — do not add a second manual `ryoku-shell` `exec-once` there, and do
+not expect Waybar/Noctalia/hyprlock to be the shell. Ryoku materializes its user config on
+first login (backups land in `~/.local/state/ryoku/nix/backups/`).
+
+Keybindings in `home/modules/hyprland.nix` and `niri.nix` are unchanged by Ryoku; they are
+your config in the stock sessions only.
+
 Keybindings are duplicated between Hyprland and Niri. If you change a binding, update both
 files to keep them consistent, unless the request is desktop-specific.
 
@@ -354,6 +377,7 @@ cloning it elsewhere breaks wallpapers and the fastfetch logo. `NixOs.png` and
 | New user | `modules/users.nix` (base groups), `devs` membership in `configuration.nix`, `home/users/<name>.nix`, `flake.nix` HM block |
 | Host/network/boot/kernel | `configuration.nix` or the relevant `modules/` file |
 | Boot splash / Plymouth theme | `modules/plymouth.nix` |
+| Ryoku desktop (sessions, portals, compositor pinning) | `modules/ryoku.nix` + the `ryoku` input in `flake.nix` |
 | Hardware/disk/firmware | `hardware-configuration.nix` via regeneration, not manual edits |
 
 Prefer a topic module over adding more lines to `configuration.nix`. The entry point is kept
@@ -487,6 +511,23 @@ Do not flip `fallback` to work around it; report the package and let the user de
     `journalctl -b -k | grep -i plymouth`; that is the only way to see the initrd daemon,
     since it logs to the console, not the journal. The splash is 800x600 until `amdgpu`
     loads — that is the EFI framebuffer mode, not a bug in the theme.
+19. **Ryoku `sddm.enable` recurses.** The ryoku module computes its SDDM default by probing
+    every other display manager option, which infinitely recurses on this nixpkgs.
+    `modules/ryoku.nix` pins `services.displayManager.sddm.enable = false` to break it —
+    keep that line even though Ly already backs it off.
+20. **Never re-add `xdg-desktop-portal-hyprland` to `xdg.portal.extraPortals` in
+    `desktop.nix`.** `programs.hyprland` already provides it (Ryoku's pinned build), and two
+    sources for `xdg-desktop-portal-hyprland.service` collide in the `user-units` build
+    ("ln: failed to create symbolic link ... File exists").
+21. **The niri portal default in `desktop.nix` is `lib.mkDefault`.** Ryoku's module sets
+    `xdg.portal.config.niri.default = [ "gnome" "gtk" ]`; the demotion makes it win without
+    a conflict. Do not "fix" the asymmetry between the common/hyprland/niri entries.
+22. **Ryoku's closure is large and its npm fetches can flake.** The switch builds ~20 GiB
+    into `/nix/store`; fixed-output npm deps (e.g. `ryomotion`) occasionally fail with
+    HTTP/2 stream errors from registry.nixos.org — retrying usually works. Keep headroom
+    before a big rebuild (the `ryoku` tarball cache alone is ~650 MB).
+23. **`ryoku update`** advances only the `ryoku` input in `/etc/nixos` and rebuilds — it never
+    touches nixpkgs or the other inputs. Prefer it over a blind `nix flake update`.
 
 ---
 
@@ -521,10 +562,14 @@ users need it.
 ### Add a flake input
 
 1. Add the input in `flake.nix`.
-2. If it wraps nixpkgs, set `inputs.nixpkgs.follows = "nixpkgs"`.
+2. If it wraps nixpkgs, set `inputs.nixpkgs.follows = "nixpkgs"` — **except** `ryoku`,
+   which must keep its own pinned package set (never add a follows to it).
 3. Add the input to the `outputs` argument list so `inputs.<name>` works.
 4. Run `sudo nix flake update <name> --flake /etc/nixos` (only if asked).
 5. Wire the module/package where needed.
+
+Note: a newly added, untracked file must be `git add`ed before `nix eval`/`nix build` will
+see it (the flake reads the git tree, not loose files).
 
 ### Add a user
 
@@ -593,6 +638,19 @@ sudo nixos-rebuild switch --flake /etc/nixos#nixos-main
 sudo nixos-rebuild switch --rollback
 ```
 
+### Update Ryoku
+
+`ryoku update` (from any shell) advances only the `ryoku` input in `/etc/nixos`, rebuilds the
+generation, and switches. Rollback is normal NixOS generations. To bump it manually:
+
+```bash
+sudo nix flake update ryoku --flake /etc/nixos
+rebuild
+```
+
+Do not touch the `ryoku` input's nested pins (`ryokuUpstream`, `ryokuPackagesNixpkgs`, …) in
+`flake.lock`; they are what keep Ryoku's fixed-output dependencies stable.
+
 Old generations are also available in the boot menu.
 
 ---
@@ -603,7 +661,7 @@ Before editing:
 
 - [ ] Locate the correct module using the decision table in section 7.
 - [ ] Read the file and its import chain.
-- [ ] Check whether the change affects Hyprland, Niri, or both.
+- [ ] Check whether the change affects Hyprland, Niri, a Ryoku session, or all of them.
 - [ ] Check whether the change touches secrets, boot, SSH, or the lockfile.
 
 While editing:
