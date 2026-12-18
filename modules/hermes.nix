@@ -6,7 +6,7 @@
     enable = true;
 
     # ── Declarative config → renders to cli-config.yaml ──
-    config = {
+    settings = {
   model = "custom:local-ollama/llama3.1";  # flat string: "provider/model"
 
   custom_providers = [
