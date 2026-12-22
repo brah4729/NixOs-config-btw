@@ -289,6 +289,11 @@ is verified. Do not silently harden or weaken SSH.
 
 `modules/hermes.nix` enables `services.hermes-agent` with a local Ollama custom provider
 (`http://localhost:11434/v1`), local terminal backend, and `toolsets = [ "all" ]`.
+Context compression is enabled (`compression.enabled = true`, `threshold_tokens = 200000`).
+Web search uses the free, keyless DuckDuckGo `ddgs` backend (`web.search_backend = "ddgs"`);
+`ddgs` is added to the sealed venv with `extraDependencyGroups = [ "ddgs" ]`, and the
+`modules/packages.nix` CLI package uses the same override. `ddgs` is search-only — `web_extract`
+falls back to the keyless extract tier.
 Secrets come from `/etc/hermes/hermes.env` via `environmentFiles`. Never inline API keys.
 The package is also added in `modules/packages.nix` from `inputs.nix-hermes`.
 
