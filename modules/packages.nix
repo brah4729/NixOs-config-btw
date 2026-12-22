@@ -80,7 +80,9 @@
     hyprlock
     hypridle
   ]++ [
-    inputs.nix-hermes.packages.${pkgs.system}.hermes-agent
+    (inputs.nix-hermes.packages.${pkgs.system}.hermes-agent.override {
+      extraDependencyGroups = [ "ddgs" ];
+    })
   ];
 
   environment.sessionVariables.JAVA_HOME = "${pkgs.openjdk}/lib/openjdk";

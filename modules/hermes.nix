@@ -35,7 +35,19 @@
   };
 
   toolsets = [ "all" ];
+
+  web = {
+    search_backend = "ddgs";
+  };
+
+  compression = {
+    enabled = true;
+    threshold_tokens = 200000;
+  };
 };
+
+    # ddgs optional-dependency group = DuckDuckGo web_search backend (no API key)
+    extraDependencyGroups = [ "ddgs" ];
     # ── Secrets (NEVER put API keys directly in this file) ──
     environmentFiles = [
       "/etc/hermes/hermes.env"
